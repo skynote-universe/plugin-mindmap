@@ -64,7 +64,7 @@ import { MindmapStructureRegistry, type MindmapStructureDefinition, type Mindmap
 import { MindmapBranchRouter } from './branch-router';
 import { MindmapThemeRegistry, type MindmapThemeDefinition, type MindmapThemeInfo } from './themes';
 
-export const MINDMAP_PLUGIN_ID = '@skynote-pro/plugin-mindmap';
+export const MINDMAP_PLUGIN_ID = '@skynote/plugin-mindmap';
 
 /** 高于选择 (0)、低于变换控制柄 (50) 与文字编辑 (60)：控制柄与双击编辑照常优先 */
 const DRAG_PRIORITY = 40;

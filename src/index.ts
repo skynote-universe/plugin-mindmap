@@ -1,6 +1,6 @@
 /**
  * @file index.ts
- * @description @skynote-pro/plugin-mindmap 统一导出入口
+ * @description @skynote/plugin-mindmap 统一导出入口
  */
 
 import type { SkyNotePlugin } from '@skynote/core';

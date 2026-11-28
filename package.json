@@ -1,9 +1,24 @@
 {
-  "name": "@skynote-pro/plugin-mindmap",
+  "name": "@skynote/plugin-mindmap",
   "version": "0.1.0-beta.1",
-  "private": true,
   "type": "module",
   "description": "SkyNote mind map: any node as a topic, balanced two-sided layout, keyboard insertion, drag to reparent, branch colors and outline import",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/skynote-universe/plugin-mindmap.git"
+  },
+  "homepage": "https://github.com/skynote-universe/plugin-mindmap#readme",
+  "bugs": {
+    "url": "https://github.com/skynote-universe/plugin-mindmap/issues"
+  },
+  "keywords": [
+    "skynote",
+    "whiteboard",
+    "infinite-canvas",
+    "mindmap",
+    "diagram"
+  ],
   "sideEffects": false,
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -13,15 +28,32 @@
       "import": "./src/index.ts"
     }
   },
+  "files": [
+    "dist"
+  ],
   "scripts": {
+    "build": "tsdown",
+    "prepack": "tsdown",
     "test": "vitest run --dir tests",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."
   },
-  "dependencies": {
-    "@skynote/core": "workspace:*"
+  "peerDependencies": {
+    "@skynote/core": "^0.1.0-beta.3"
   },
   "devDependencies": {
+    "@skynote/core": "workspace:*",
     "@skynote/plugins-basic": "workspace:*"
+  },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
   }
 }
