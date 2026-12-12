@@ -433,6 +433,86 @@ export class MindmapPlugin implements SkyNotePlugin, PointerHooks {
   }
 
   /**
+   * 按树状大纲在 point (世界坐标) 无副作用新建一张导图：不修改当前选区，不进入文字编辑。
+   * 可直接嵌入宿主 document.batch() 与其他写操作合并为一步撤销。
+   */
+  createMindmapFromOutline(
+    point: Point,
+    outline: OutlineTopic,
+    options?: { structure?: string; theme?: string; label?: string }
+  ): { rootId: string; nodeIds: string[] } | null {
+    const { document, session } = this.ctx;
+    if (session.isReadOnly || session.inMaintenance) return null;
+    const text = outline.text.trim() || '中心主题';
+    return document.batch(() => {
+      const rootId = this.createTopic({ text, x: point.x, y: point.y, origin: 'center', root: true });
+      if (!rootId) return null;
+      const structure = this.structures.get(options?.structure ?? 'both').id;
+      const layoutOptions: Partial<MindmapOptions> = {};
+      if (options?.structure !== undefined) layoutOptions.structure = structure;
+      if (options?.theme !== undefined) layoutOptions.theme = options.theme;
+      if (Object.keys(layoutOptions).length > 0) {
+        document.updateNode(rootId, { layout: { type: MINDMAP_LAYOUT_ID, options: layoutOptions } });
+      }
+      const createdIds: string[] = [rootId];
+      const topTopics = outline.children;
+      const splitIndex = Math.ceil(topTopics.length / 2);
+      topTopics.forEach((topic, index) => {
+        const side: TopicSide | undefined = structure === 'both' ? (index < splitIndex ? 'right' : 'left') : undefined;
+        const id = this.createTopic({
+          text: topic.text,
+          parentId: rootId,
+          x: index * OUTLINE_STEP,
+          y: OUTLINE_STEP,
+          side
+        });
+        if (!id) return;
+        createdIds.push(id);
+        this.collectOutlineChildren(id, topic.children, 2, createdIds);
+      });
+      this.applyThemeToSubtree(rootId);
+      return { rootId, nodeIds: createdIds };
+    }, options?.label ?? '创建思维导图');
+  }
+
+  /**
+   * 向已有导图主题批量追加多级子主题：不修改当前选区，不进入文字编辑。
+   * 若父主题处于折叠状态会自动展开；可直接嵌入宿主 document.batch()。
+   */
+  appendOutlineChildren(
+    parentTopicId: string,
+    children: readonly OutlineTopic[],
+    options?: { label?: string }
+  ): string[] {
+    const { document, session } = this.ctx;
+    if (session.isReadOnly || session.inMaintenance || children.length === 0) return [];
+    const found = this.mindmapOf(parentTopicId);
+    if (!found) return [];
+    const { member } = found;
+    return document.batch(() => {
+      if (member.node.layoutState?.collapsed) {
+        document.updateNode(member.node.id, { layoutState: { ...member.node.layoutState, collapsed: false } });
+      }
+      const topIds: string[] = [];
+      const allIds: string[] = [];
+      children.forEach((topic, index) => {
+        const id = this.createTopic({
+          text: topic.text,
+          parentId: member.node.id,
+          x: index * OUTLINE_STEP,
+          y: (member.depth + 1) * OUTLINE_STEP
+        });
+        if (!id) return;
+        topIds.push(id);
+        allIds.push(id);
+        this.collectOutlineChildren(id, topic.children, member.depth + 2, allIds);
+      });
+      for (const id of topIds) this.applyThemeToSubtree(id);
+      return allIds;
+    }, options?.label ?? '扩展子主题');
+  }
+
+  /**
    * 恢复主题样式：按所在导图的主题重新写入外观 (底色、不透明度、边框、文字色)，单独的修改被覆盖。
    * scope 为 topic 时只恢复这个主题，subtree (缺省) 时连同下级。分支线上的自定义由分支线插件清除 (宿主把两者放进同一次撤销)
    */
@@ -969,5 +1049,19 @@ export class MindmapPlugin implements SkyNotePlugin, PointerHooks {
       this.createOutlineChildren(id, topic.children, depth + 1);
     });
     return ids;
+  }
+
+  private collectOutlineChildren(
+    parentId: string,
+    topics: readonly OutlineTopic[],
+    depth: number,
+    out: string[]
+  ): void {
+    topics.forEach((topic, index) => {
+      const id = this.createTopic({ text: topic.text, parentId, x: index * OUTLINE_STEP, y: depth * OUTLINE_STEP });
+      if (!id) return;
+      out.push(id);
+      this.collectOutlineChildren(id, topic.children, depth + 1, out);
+    });
   }
 }
